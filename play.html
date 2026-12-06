@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LOG-CASE // 記録解析</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <a href="index.html" class="back-link">← 一覧</a>
+    <div class="status-dot"></div>
+    <span class="case-id" id="header-case-code">CASE</span>
+    <div class="title" id="header-case-title">読み込み中...</div>
+  </div>
+  <div class="header-actions">
+    <span class="timer-badge" id="timer-display">00:00</span>
+    <button type="button" id="btn-briefing">📋 概要</button>
+    <button type="button" id="btn-history">📜 履歴 (<span id="history-count">0</span>)</button>
+    <button type="button" id="btn-memo">📝 メモ</button>
+    <button type="button" id="btn-se" class="active" title="効果音 ON/OFF">🔊 SE</button>
+  </div>
+</header>
+
+<section class="question-bar" id="question-bar">
+  <div class="question-top" id="question-top">
+    <div class="q-progress">
+      <span class="q-badge" id="q-badge">STEP 01</span>
+      <div class="pips" id="q-pips"></div>
+      <span class="q-collapsed-note" id="q-collapsed-note">クリックして質問を表示</span>
+    </div>
+    <button type="button" id="btn-toggle-q" title="質問を折りたたむ / 開く">▲</button>
+  </div>
+  <div class="q-body" id="q-body">
+    <div class="q-text" id="q-prompt"></div>
+    <div class="question-form" id="q-form">
+      <div class="answer-input-wrap">
+        <input type="text" id="q-answer" placeholder="回答を入力" />
+        <button type="button" class="help-icon-btn" id="btn-format-help" title="入力形式・よくある注意点">?</button>
+      </div>
+      <div class="evidence-box" id="evidence-box" style="display:none;">クリックしてログから根拠を選択</div>
+      <button type="button" class="primary" id="btn-submit">提出</button>
+      <button type="button" class="hint-toggle-btn" id="btn-hint" style="display:none;">💡 ヒント</button>
+      <span class="feedback" id="q-feedback"></span>
+    </div>
+    <div class="format-help-box" id="format-help-box"></div>
+    <div class="hint-box" id="hint-box">
+      <div class="hint-header">
+        <div class="hint-steps" id="hint-steps"></div>
+        <button type="button" class="hint-close-btn" id="btn-hint-close" title="ヒントを閉じる">✕</button>
+      </div>
+      <div class="hint-content" id="hint-content"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 複数ログ切り替えタブ -->
+<nav class="source-tabs" id="source-tabs" style="display:none;"></nav>
+
+<section class="toolbar">
+  <div class="toolbar-row">
+    <label>開始: <input type="text" id="filter-start" placeholder="2026-12-01 12:00" style="width:136px;" /></label>
+    <label>終了: <input type="text" id="filter-end" placeholder="2026-12-01 18:00" style="width:136px;" /></label>
+    <div class="num-filters" id="num-filters"></div>
+    <label>項目絞込:
+      <select id="picker-col-select">
+        <option value="">-- 項目 --</option>
+      </select>
+    </label>
+    <label>検索:
+      <input type="text" id="filter-text" placeholder="AND / OR / -除外" style="width:155px;" />
+      <button type="button" class="help-icon-btn" id="btn-search-help" title="検索構文のヘルプ">?</button>
+    </label>
+    <button type="button" id="btn-flag-only">★ のみ</button>
+    <button type="button" id="btn-reset">リセット</button>
+  </div>
+  <div class="search-help-box" id="search-help-box">
+    <strong>検索ルール：</strong> スペース / <code>AND</code>（かつ） ・ <code>OR</code> / <code>|</code>（または） ・ <code>-語</code> / <code>NOT 語</code>（除外） ・ <code>( )</code>（グループ） ・ <code>"語"</code>（完全フレーズ） ・ <code>項目名:値</code>（列指定）<br>
+    例：<code>(桜町駅 OR 本町駅) IN -IC-02</code> ／ <code>11-26 OR 11-28 OR 11-30</code>
+  </div>
+  <div class="filter-chips" id="filter-chips"></div>
+</section>
+
+<section class="value-picker-panel" id="value-picker-panel">
+  <div class="value-picker-header">
+    <span><strong id="picker-col-label"></strong> の値を複数選択（チェックした値のみ表示）</span>
+    <div>
+      <button type="button" id="btn-picker-clear" style="padding:2px 8px; font-size:12px;">クリア</button>
+      <button type="button" id="btn-picker-close" style="padding:2px 8px; font-size:12px;">閉じる</button>
+    </div>
+  </div>
+  <div class="value-checkbox-list" id="value-checkbox-list"></div>
+</section>
+
+<section class="stats-bar">
+  <div class="stat-pill">表示: <strong id="stat-count">0</strong> / <span id="stat-total">0</span> 件</div>
+  <label style="color:var(--muted); font-size:12px; display:flex; align-items:center; gap:4px;">集計:
+    <select id="stat-col-select" style="padding:2px 6px; font-size:12px;"></select>
+  </label>
+  <button type="button" id="btn-toggle-unique" class="stat-pill">ユニーク数: <strong id="stat-unique">0</strong> 種 ▼</button>
+</section>
+
+<section class="unique-panel" id="unique-panel"></section>
+
+<main class="log-container">
+  <table>
+    <thead id="log-thead"></thead>
+    <tbody id="log-tbody"></tbody>
+  </table>
+</main>
+
+<aside class="drawer" id="drawer-memo">
+  <div class="drawer-header">
+    <span>📝 捜査メモ（自動保存）</span>
+    <button type="button" onclick="toggleDrawer('memo')">✕</button>
+  </div>
+  <textarea id="memo-text" placeholder="気づいたことをメモ..."></textarea>
+</aside>
+
+<aside class="drawer" id="drawer-history">
+  <div class="drawer-header">
+    <span>📜 確認済みの解析履歴</span>
+    <button type="button" onclick="toggleDrawer('history')">✕</button>
+  </div>
+  <div class="history-list" id="history-list"></div>
+</aside>
+
+<!-- 導入ブリーフィング -->
+<div class="overlay open" id="modal-briefing">
+  <div class="case-card">
+    <div class="case-card-header">
+      <span class="tag" id="briefing-tag">BRIEFING</span>
+      <span style="font-size:12px; color:var(--muted);">LOG ANALYSIS</span>
+    </div>
+    <div class="case-card-body">
+      <h2 id="briefing-title"></h2>
+      <div class="briefing-box" id="briefing-text"></div>
+      <div class="briefing-meta" id="briefing-meta"></div>
+    </div>
+    <div class="case-card-footer">
+      <button type="button" id="btn-briefing-back">一覧へ戻る</button>
+      <button type="button" class="primary" id="btn-start-case">調査を開始する</button>
+    </div>
+  </div>
+</div>
+
+<!-- クリアレポート -->
+<div class="overlay" id="modal-clear">
+  <div class="case-card">
+    <div class="case-card-header">
+      <span class="tag" id="clear-tag">REPORT</span>
+      <span class="stamp-closed">CASE CLOSED</span>
+    </div>
+    <div class="case-card-body">
+      <h2 id="clear-title">調査完了</h2>
+      <div class="briefing-box" id="clear-summary"></div>
+      <div class="briefing-meta">
+        <div class="meta-item">
+          <span>クリアタイム</span>
+          <span id="clear-time" style="color:var(--accent); font-size:15px;">00:00</span>
+        </div>
+        <div class="meta-item">
+          <span>解析ステップ</span>
+          <span id="clear-steps"></span>
+        </div>
+      </div>
+    </div>
+    <div class="case-card-footer">
+      <button type="button" id="btn-review-logs">ログ画面に戻る</button>
+      <button type="button" class="primary" id="btn-clear-back">案件一覧へ戻る</button>
+    </div>
+  </div>
+</div>
+
+<script src="cases/manifest.js"></script>
+<script src="engine.js"></script>
+</body>
+</html>

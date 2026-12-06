@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LOG-CASE // 記録解析ミッション一覧</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { overflow-y: auto; height: auto; min-height: 100vh; }
+    .main-wrap {
+      max-width: 880px;
+      width: 100%;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+    .hero { margin-bottom: 28px; }
+    .hero h1 { margin: 0 0 8px; font-size: 24px; letter-spacing: 0.04em; }
+    .hero p { margin: 0; color: var(--muted); font-size: 14px; }
+    .case-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .stage-card {
+      background: var(--surface);
+      border: 1px solid var(--border-bright);
+      border-radius: 6px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .stage-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    .stage-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .stage-code { color: var(--accent); font-weight: 700; }
+    .stage-badge {
+      padding: 2px 8px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .stage-badge.cleared {
+      color: var(--success);
+      border-color: rgba(52, 211, 153, 0.4);
+      background: rgba(52, 211, 153, 0.1);
+    }
+    .stage-title { font-size: 16px; font-weight: 700; color: #f8fafc; }
+    .stage-summary { font-size: 13px; color: var(--muted); flex: 1; }
+    .stage-footer {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent);
+      text-align: right;
+    }
+    .reset-area { margin-top: 32px; text-align: right; }
+
+    /* 操作ガイドモーダル */
+    .manual-card {
+      width: 720px;
+      max-width: 100%;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .manual-card .case-card-header,
+    .manual-card .case-card-footer {
+      flex-shrink: 0;
+    }
+    .manual-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .manual-close-x {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 15px;
+      padding: 2px 6px;
+    }
+    .manual-close-x:hover { background: none; color: var(--text); }
+    .manual-section {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 12px 14px;
+    }
+    .manual-section h3 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .manual-section.tips h3 { color: var(--warn); }
+    .manual-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .manual-list li strong { color: #f8fafc; }
+    .manual-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .cmd-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 7px 10px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .cmd-item code, .manual-section code {
+      font-family: var(--mono);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+    .cmd-desc { display: block; color: var(--muted); margin-top: 3px; font-size: 11.5px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="status-dot"></div>
+      <span class="case-id">LOG-CASE</span>
+      <div class="title">記録解析アーカイブ</div>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="btn-open-manual">📖 操作ガイド / Tips</button>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <div class="hero">
+      <h1>調査案件一覧</h1>
+      <p>記録データから事実を特定し、すべての解析ステップを完了してください。</p>
+    </div>
+
+    <div class="case-grid" id="case-grid"></div>
+
+    <div class="reset-area">
+      <button type="button" id="btn-clear-progress" style="font-size:12px; color:var(--muted);">クリア記録をリセット</button>
+    </div>
+  </main>
+
+  <!-- 操作ガイド・Tipsモーダル -->
+  <div class="overlay" id="modal-manual">
+    <div class="case-card manual-card">
+      <div class="case-card-header">
+        <span class="tag">MANUAL // 操作ガイド &amp; TIPS</span>
+        <button type="button" class="manual-close-x" id="btn-close-manual-top" title="閉じる">✕</button>
+      </div>
+      <div class="manual-body">
+        <div class="manual-section">
+          <h3>1. 調査の進め方</h3>
+          <ul class="manual-list">
+            <li><strong>STEPを順番に解析：</strong> 画面上部の設問を読み、下のログから事実を探して回答します。質問バー上端（<code>▲ / ▼</code>）をクリックすると折りたたんでログ画面を広げられます。</li>
+            <li><strong>回答の入力：</strong> 大文字・小文字、全角・半角、ハイフン表記は自動で統一判定されます。迷ったら入力欄横の <code>?</code> ボタンで形式の例を確認できます。</li>
+            <li><strong>根拠ログの選択：</strong> 根拠選択欄（点線枠）をクリックして選択モードにし、裏付けとなるログ行をクリックします（複数選択の設問はクリックで追加・解除し、枠を再クリックして確定します）。</li>
+            <li><strong>提出：</strong> 回答と根拠が揃ったら「提出」ボタン（または <code>Enter</code>）で判定します。</li>
+          </ul>
+        </div>
+
+        <div class="manual-section">
+          <h3>2. ログの絞り込み・検索テクニック</h3>
+          <ul class="manual-list">
+            <li><strong>複数ログの切り替え：</strong> 複数種類の記録がある案件では、質問バー下のタブからログを切り替えて照合できます。</li>
+            <li><strong>日時・数値・項目フィルタ：</strong> 「開始 / 終了」で時間帯（例：<code>2026-12-01 12:00</code> や日付のみ <code>2026-12-01</code>）を絞れます。列見出しの <code>▼</code> や「項目絞込」からは値をチェックボックスで複数選択できます。</li>
+            <li><strong>並び替え：</strong> テーブルの列見出しをクリックすると昇順（<code>▲</code>）・降順（<code>▼</code>）を切り替えられます。</li>
+          </ul>
+          <div class="manual-grid">
+            <div class="cmd-item">
+              <code>A B</code> / <code>A AND B</code>
+              <span class="cmd-desc">両方の語を含む行を表示（スペース区切り）</span>
+            </div>
+            <div class="cmd-item">
+              <code>A OR B</code> / <code>A | B</code>
+              <span class="cmd-desc">どちらか一方を含む行を表示</span>
+            </div>
+            <div class="cmd-item">
+              <code>-語</code> / <code>NOT 語</code>
+              <span class="cmd-desc">指定した語を含む行を除外（例：<code>-STAFF-01</code>）</span>
+            </div>
+            <div class="cmd-item">
+              <code>( )</code> / <code>"フレーズ"</code>
+              <span class="cmd-desc">条件をグループ化（例：<code>(第1 OR 第2) IN</code>）</span>
+            </div>
+            <div class="cmd-item">
+              <code>項目名:値</code>
+              <span class="cmd-desc">特定の列だけを対象に検索（例：<code>エリア:収蔵庫</code>）</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="manual-section">
+          <h3>3. 捜査を助ける便利機能</h3>
+          <ul class="manual-list">
+            <li><strong>仮ラベル（<code>[+ラベル]</code>）：</strong> IDなどの横にある <code>[+ラベル]</code> をクリックすると「警備員」「要注意」などのメモを付与できます。付けたラベルは検索欄でもヒットします。</li>
+            <li><strong>ブックマーク（<code>☆ / ★</code>）：</strong> 各行左端の星印でマークし、「★ のみ」ボタンで気になる行だけを並べて比較できます。</li>
+            <li><strong>集計＆ユニーク数：</strong> 集計項目を選び「ユニーク数」を開くと、現在表示中の値ごとの件数が一覧表示され、クリックでそのまま絞り込めます。</li>
+            <li><strong>概要・メモ・履歴：</strong> 右上の「📋 概要」で事件背景や設備仕様をいつでも再確認でき、「📝 メモ」は案件ごとに自動保存されます。</li>
+            <li><strong>段階ヒント（💡 ヒント）：</strong> 行き詰まった時は必要な段階まで順番に開けます。もう一度押すか <code>✕</code> でいつでも閉じられます。</li>
+          </ul>
+        </div>
+
+        <div class="manual-section tips">
+          <h3>4. 捜査のコツ（Tips）</h3>
+          <ul class="manual-list">
+            <li><strong>「普段通り」を把握する：</strong> 複数日ある記録では、事件のない日の通常パターンを先に確認すると、一人だけ違う動きや不自然な数値が浮かび上がります。</li>
+            <li><strong>同じ時刻を別ログで突き合わせる：</strong> 「操作ログ」「環境ログ」「入退室ログ」など、同じ時間帯の別ログを見比べることで、単独のログでは見えない矛盾に気づけます。</li>
+            <li><strong>追跡する：</strong> 「広く浅く」分析した後は「狭く深く」追跡すると良いでしょう。被害者や加害者、容疑者について検索や絞り込みなどをすることで、対象の動きが見えてきます。</li>
+            <li><strong>総当たりには気を付ける：</strong> 初期段階で手掛かりを掴むために総当たりをするのは有効です。しかし、「なぜそれが正解なのか」が不明なまま次の質問に進んでしまうと、前提が繋がらず後半の推理でかえって行き詰まりやすくなります。特に、それまでの問題の解答を使用することで解析がスムーズになるような構成(誘導)もあるので、理由を押さえながら進めるのがおすすめです。</li>
+            <li><strong>原因を推理する：</strong> 中級以降では単にログを追うだけでなく、「何が起きていればこのデータになるのか（データ→事象）」や、逆に「ある行動によってどんなデータが取れそうか（事象→データ）」という発想力が求められます。現象を言葉にしてネットで調べてみるのも有効です。（上級以降では一般知識だけでは解決が難しく、ネット検索を前提とした設問もあります。）</li>
+            <li><strong>ヒントを見る：</strong> 制作者は答えを知っている状態でテストしているため、是正に努めてはいますが、初見では理不尽に感じる箇所が残っている場合があります。ヒントはそうした制作側の課題を補うために用意しているものですので、難しく感じるときは遠慮なく活用してください。ヒントは基本的に三段階（手がかりから核心まで）用意しています。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="case-card-footer">
+        <button type="button" class="primary" id="btn-close-manual">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="cases/manifest.js"></script>
+  <script>
+    const grid = document.getElementById("case-grid");
+    const manualModal = document.getElementById("modal-manual");
+
+    document.getElementById("btn-open-manual").onclick = () => {
+      manualModal.classList.add("open");
+    };
+    const closeManual = () => manualModal.classList.remove("open");
+    document.getElementById("btn-close-manual").onclick = closeManual;
+    document.getElementById("btn-close-manual-top").onclick = closeManual;
+    manualModal.onclick = (e) => {
+      if (e.target === manualModal) closeManual();
+    };
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && manualModal.classList.contains("open")) closeManual();
+    });
+
+    function renderList() {
+      grid.innerHTML = "";
+      (window.CASE_MANIFEST || []).forEach((c) => {
+        let cleared = null;
+        try {
+          const clearedRaw = localStorage.getItem(`log_case_clear_${c.id}`);
+          cleared = clearedRaw ? JSON.parse(clearedRaw) : null;
+        } catch (e) {}
+
+        const a = document.createElement("a");
+        a.className = "stage-card";
+        a.href = `play.html?case=${encodeURIComponent(c.id)}`;
+
+        const badgeText = cleared ? `CLEARED (${cleared.time})` : c.difficulty;
+        const badgeClass = cleared ? "stage-badge cleared" : "stage-badge";
+
+        a.innerHTML = `
+          <div class="stage-top">
+            <span class="stage-code"></span>
+            <span class="${badgeClass}"></span>
+          </div>
+          <div class="stage-title"></div>
+          <div class="stage-summary"></div>
+          <div class="stage-footer">調査画面を開く →</div>
+        `;
+        a.querySelector(".stage-code").textContent = c.code;
+        a.querySelector(".stage-badge").textContent = badgeText;
+        a.querySelector(".stage-title").textContent = c.title;
+        a.querySelector(".stage-summary").textContent = c.summary;
+
+        grid.appendChild(a);
+      });
+    }
+
+    document.getElementById("btn-clear-progress").onclick = () => {
+      if (!confirm("すべてのクリア記録とメモをリセットしますか？")) return;
+      Object.keys(localStorage).forEach((k) => {
+        if (k.startsWith("log_case_")) localStorage.removeItem(k);
+      });
+      renderList();
+    };
+
+    renderList();
+  </script>
+</body>
+</html>
