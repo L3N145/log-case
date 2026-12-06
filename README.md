@@ -3,7 +3,7 @@
 ログデータから隠された事実を暴く、ブラウザ推理パズルゲームです。
 
 🎮 **ゲームプレイはこちらから**  
-👉 [https:/]
+👉 [https://l3n145.github.io/log-case/]
 
 ### 動作環境
 - モダンブラウザ（Chrome, Edge, Firefox, Safari 推奨）
